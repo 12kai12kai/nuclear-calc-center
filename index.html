@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>核工與輻安計算中心</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="backBtn" class="btn-secondary" hidden>← 返回首頁</button>
+      <h1 id="pageTitle">核工與輻安計算中心</h1>
+    </div>
+    <button id="presetBtn" class="btn-secondary" hidden>帶入範例數值</button>
+  </header>
+
+  <main class="container">
+    <!-- 主畫面：功能選擇大廳 -->
+    <section id="homeView">
+      <p class="subtitle">選擇要計算與繪製的模組</p>
+      <div class="grid">
+        <button type="button" class="card" data-tool="decay">
+          <span class="tag tag-rad">輻射安全</span>
+          <h2>放射性衰變曲線</h2>
+          <p class="formula">A(t) = A₀ · (1/2)<sup>t / T₁/₂</sup></p>
+          <p class="desc">繪製活度隨時間衰減曲線，支援線性／對數座標切換與雙向查值。</p>
+        </button>
+
+        <button type="button" class="card" data-tool="moderation">
+          <span class="tag tag-nuc">核工原理</span>
+          <h2>中子碰撞減速</h2>
+          <p class="formula">n = ln(E₀ / E) / ξ</p>
+          <p class="desc">輸入撞擊核種、原始能量與目標能量，計算平均碰撞次數並繪製 E(n)。</p>
+        </button>
+
+        <button type="button" class="card" data-tool="converter">
+          <span class="tag tag-rad">輻射安全</span>
+          <h2>單位換算</h2>
+          <p class="formula">Bq ↔ Ci · Sv ↔ rem</p>
+          <p class="desc">活度與劑量／劑量率雙向數值換算。</p>
+        </button>
+
+        <button type="button" class="card" data-tool="gemini">
+          <span class="tag tag-nuc">API 查詢</span>
+          <h2>原子數據查詢</h2>
+          <p class="formula">Gemini API</p>
+          <p class="desc">輸入原子類別並選擇原子質量、衰變類型或同位素，由 Gemini API 回傳。</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- 功能頁面：左側參數 + 右側繪圖 -->
+    <section id="toolView" class="workspace" hidden>
+      <aside class="panel controls-panel">
+        <h2 id="toolSubtitle">參數設定</h2>
+        <div id="controls"></div>
+        <div class="axis-toggle">
+          <label>
+            <input type="checkbox" id="logScaleToggle" />
+            Y 軸使用對數座標（log₁₀）
+          </label>
+        </div>
+      </aside>
+
+      <div class="panel plot-panel">
+        <canvas id="plotCanvas" width="760" height="420"></canvas>
+        <div id="readout" class="readout">移動滑鼠到圖表上可讀取座標數值</div>
+
+        <div id="calcBox" class="calc-box">
+          <label>
+            <span id="calcXLabel">x</span> =
+            <input type="number" id="calcX" step="any" />
+          </label>
+          <span class="calc-arrow">⇄</span>
+          <label>
+            <span id="calcYLabel">y</span> =
+            <input type="number" id="calcY" step="any" />
+          </label>
+          <button type="button" id="clearLookupBtn" class="btn-secondary">清除定位</button>
+          <span id="lookupHint" class="lookup-hint"></span>
+        </div>
+
+        <div id="summary" class="summary"></div>
+      </div>
+    </section>
+
+    <!-- 獨立模組：單位換算 -->
+    <section id="converterView" class="panel converter-panel" hidden>
+      <div class="converter-head">
+        <h2>單位換算</h2>
+        <div class="cat-tabs" id="catTabs">
+          <button type="button" class="cat-btn active" data-cat="activity">活度</button>
+          <button type="button" class="cat-btn" data-cat="dose">劑量／劑量率</button>
+        </div>
+      </div>
+
+      <div class="converter-grid">
+        <div class="conv-box">
+          <label for="convFromVal">輸入數值</label>
+          <input type="number" id="convFromVal" step="any" placeholder="輸入數值" />
+          <select id="convFromUnit"></select>
+        </div>
+
+        <div class="calc-arrow">⇄</div>
+
+        <div class="conv-box">
+          <label for="convToVal">換算結果</label>
+          <input type="number" id="convToVal" step="any" placeholder="換算結果" />
+          <select id="convToUnit"></select>
+        </div>
+      </div>
+
+      <p id="convNote" class="summary"></p>
+    </section>
+
+    <!-- 功能四：Gemini API 原子數據查詢 -->
+    <section id="geminiView" class="panel gemini-panel" hidden>
+      <div class="converter-head">
+        <h2>原子數據查詢</h2>
+      </div>
+
+      <div class="gemini-form-row">
+        <div class="conv-box">
+          <label for="geminiAtomInput">原子類別</label>
+          <input type="text" id="geminiAtomInput" placeholder="例如：U-235、I-131、Co-60、C" />
+        </div>
+
+        <div class="conv-box">
+          <label for="geminiParamSelect">查詢選項</label>
+          <select id="geminiParamSelect">
+            <option value="原子質量">原子質量</option>
+            <option value="衰變類型">衰變類型</option>
+            <option value="同位素">同位素</option>
+          </select>
+        </div>
+
+        <button type="button" id="geminiAskBtn" class="btn-primary">送出查詢</button>
+      </div>
+
+      <div id="geminiResult" class="gemini-result">
+        <p class="muted">Gemini API 回傳的結果會顯示在這裡。</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="config.local.js"></script>
+  <script src="script.js"></script>
+</body>
+
+</html>
