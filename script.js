@@ -1,4 +1,4 @@
-const GEMINI_PROXY_URL = "nuclear-gemini-proxy.caochenkai12kai.workers.dev";
+const GEMINI_PROXY_URL = "https://nuclear-gemini-proxy.caochenkai12kai.workers.dev";
 
 function calcXi(A) {
     if (A <= 1) return 1;
@@ -289,9 +289,11 @@ async function askGemini() {
         if (geminiResult) geminiResult.textContent = "請先輸入原子類別（例如 U-235、I-131、Co-60）。";
         return;
     }
-    if (!GEMINI_API_KEY) {
+
+    const proxyUrl = String(GEMINI_PROXY_URL || "").trim();
+    if (!proxyUrl || proxyUrl.includes("你的-worker")) {
         if (geminiResult) {
-            geminiResult.textContent = "尚未設定 config.local.js 的 window.GEMINI_API_KEY。";
+            geminiResult.textContent = "尚未設定正確的 GEMINI_PROXY_URL。";
         }
         return;
     }
@@ -300,32 +302,36 @@ async function askGemini() {
     if (geminiResult) geminiResult.textContent = `查詢中：${atom}（${option}）...`;
 
     try {
-        const prompt = `請針對原子類別「${atom}」提供「${option}」的數據。不須解釋只要數據。`;
-        const res = await fetch(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
-            {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": GEMINI_API_KEY,
-                },
-                body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }] }],
-                }),
-            }
-        );
+        const res = await fetch(proxyUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                atom,
+                option,
+            }),
+        });
 
-        if (!res.ok) {
-            const errText = await res.text();
-            throw new Error(`HTTP ${res.status}：${errText.slice(0, 200)}`);
+        const rawText = await res.text();
+        let data = {};
+        try {
+            data = rawText ? JSON.parse(rawText) : {};
+        } catch (_) {
+            data = {};
         }
 
-        const data = await res.json();
+        if (!res.ok) {
+            throw new Error(data?.error || `HTTP ${res.status}：${rawText.slice(0, 200)}`);
+        }
+
         const text =
+            String(data?.text || "").trim() ||
             data?.candidates?.[0]?.content?.parts
                 ?.map((part) => part.text || "")
                 .join("")
-                .trim() || "未收到回覆內容。";
+                .trim() ||
+            "未收到回覆內容。";
 
         if (geminiResult) geminiResult.textContent = text;
     } catch (err) {
